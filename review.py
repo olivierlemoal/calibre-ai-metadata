@@ -19,6 +19,7 @@ class ReviewDialog(CompareMany):
         self.reasons = {
             'knowledge': _("from the AI's memory"),
             'not_in_excerpt': _('not found in the book text'),
+            'not_in_catalog': _('not found in the catalog records'),
             'not_in_metadata': _('not found in the current metadata'),
             'unsourced': _('no source given'),
         }

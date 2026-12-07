@@ -67,10 +67,12 @@ class LibraryTest(unittest.TestCase):
 
     # Provenance
 
-    def doubts(self, changes, sources, excerpt=None, web_search=True):
+    def doubts(self, changes, sources, excerpt=None, web_search=True, catalog=None):
         snapshot = book_snapshot(self.db, self.book)
         if excerpt:
             snapshot['excerpt'] = excerpt
+        if catalog:
+            snapshot['catalog'] = catalog
         return doubtful_fields(diff(self.db, self.book, changes), sources, snapshot, web_search)
 
     def test_values_claimed_from_the_excerpt_must_be_written_in_it(self):
@@ -87,6 +89,16 @@ class LibraryTest(unittest.TestCase):
         changes = {'title': 'Left Hand of Darkness', 'publisher': 'Gollancz', 'pubdate': '1978', 'series_index': 4.5}
         self.assertEqual(self.doubts(changes, dict.fromkeys(changes, 'metadata')), {'series_index': 'not_in_metadata'})
         self.assertEqual(self.doubts({'publisher': 'Orion'}, {'publisher': 'metadata'}), {'publisher': 'not_in_metadata'})
+
+    def test_values_claimed_from_the_catalog_must_be_in_its_records(self):
+        catalog = [{'title': 'The Left Hand of Darkness', 'publisher': 'Ace', 'pubdate': '1969-03-01'},
+                   {'title': 'The Left Hand of Darkness', 'publisher': 'Gollancz', 'pubdate': '1978-06-01', 'identifiers': {'isbn': '978-0-441-00731-8'}}]
+        changes = {'publisher': 'Gollancz', 'pubdate': '1978-06', 'identifiers': {'isbn': '9780441007318'}}
+        self.assertEqual(self.doubts(changes, dict.fromkeys(changes, 'catalog'), catalog=catalog), {})
+        self.assertEqual(self.doubts({'publisher': 'Orion'}, {'publisher': 'catalog'}, catalog=catalog), {'publisher': 'not_in_catalog'})
+        self.assertEqual(self.doubts({'publisher': 'Gollancz'}, {'publisher': 'catalog'}), {'publisher': 'not_in_catalog'})
+        # Catalog records are not the book's own metadata.
+        self.assertEqual(self.doubts({'publisher': 'Gollancz'}, {'publisher': 'metadata'}, catalog=catalog), {'publisher': 'not_in_metadata'})
 
     def test_web_source_without_web_search_comes_from_memory(self):
         self.assertEqual(self.doubts({'publisher': 'Gollancz'}, {'publisher': 'web'}), {})

@@ -130,3 +130,12 @@ msgid "The books not reviewed yet contain {count} value that needs checking. Acc
 msgid_plural "The books not reviewed yet contain {count} values that need checking. Accept them anyway?"
 msgstr[0] "Les livres pas encore vérifiés contiennent {count} valeur à contrôler. Les accepter quand même ?"
 msgstr[1] "Les livres pas encore vérifiés contiennent {count} valeurs à contrôler. Les accepter quand même ?"
+
+msgid "Look the books up in calibre's metadata sources (Google Books, Amazon…) and give the records to the AI"
+msgstr "Rechercher les livres dans les sources de métadonnées de calibre (Google Books, Amazon…) et transmettre les fiches à l'IA"
+
+msgid "Uses the sources enabled in Preferences → Metadata download. Catalog facts instead of the AI memory, but slower: up to about 30 seconds per book."
+msgstr "Utilise les sources activées dans Préférences → Téléchargement des métadonnées. Des faits issus des catalogues plutôt que de la mémoire de l'IA, mais plus lent : jusqu'à environ 30 secondes par livre."
+
+msgid "not found in the catalog records"
+msgstr "absent des fiches de catalogue"

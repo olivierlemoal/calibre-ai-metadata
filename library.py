@@ -14,10 +14,10 @@ DB_FIELD = {'title_sort': 'sort'}
 REVIEW_FIELDS = ('title', 'sort', 'authors', 'author_sort', 'series', 'tags', 'publisher', 'pubdate', 'languages', 'identifiers')
 # Facts about the edition, which the AI can make up; the other fields are derived from the current metadata.
 FACTUAL_FIELDS = ('title', 'authors', 'series', 'series_index', 'publisher', 'pubdate', 'identifiers')
-SOURCES = ('excerpt', 'web', 'metadata', 'knowledge')
+SOURCES = ('excerpt', 'catalog', 'web', 'metadata', 'knowledge')
 
 
-def _iso_date(dt):
+def iso_date(dt):
     # calibre displays dates in local time.
     return '' if dt is None or is_date_undefined(dt) else as_local_time(dt).date().isoformat()
 
@@ -41,7 +41,7 @@ def current_values(db, book_id):
         'series': f('series') or '',
         'series_index': f('series_index'),
         'publisher': f('publisher') or '',
-        'pubdate': _iso_date(pubdate),
+        'pubdate': iso_date(pubdate),
         'languages': list(f('languages')),
         'identifiers': dict(f('identifiers')),
     }
@@ -175,26 +175,27 @@ def _written_in(field, old, new, text):
     return all(set(_words(v)) <= words for v in (new if field == 'authors' else [new]))
 
 
-def _metadata_text(snapshot):
-    '''The current metadata of a book_snapshot() as text, to check values the AI says it derived from it.'''
-    parts = []
-    for key, value in snapshot.items():
-        if key in ('id', 'excerpt'):
-            continue
-        if isinstance(value, dict):
-            value = list(value.values())
-        parts += value if isinstance(value, list) else [value]
-    return '\n'.join(f'{v:g}' if isinstance(v, float) else str(v) for v in parts)
+def _as_text(value):
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, list):
+        return '\n'.join(map(_as_text, value))
+    return f'{value:g}' if isinstance(value, float) else str(value)
 
 
 def doubtful_fields(rows, sources, snapshot, web_search):
     '''{field: reason} for the proposed facts the user should check.
 
-    reason: "knowledge", "unsourced", "not_in_excerpt" or "not_in_metadata". rows: diff() output; sources: the "sources" map
-    of the AI answer; snapshot: the book_snapshot() sent to the AI, with its excerpt if any; web_search: whether the AI could search the web.'''
+    reason: "knowledge", "unsourced", "not_in_excerpt", "not_in_catalog" or "not_in_metadata". rows: diff() output; sources: the
+    "sources" map of the AI answer; snapshot: the book_snapshot() sent to the AI, with its excerpt and catalog records if any;
+    web_search: whether the AI could search the web.'''
     sources = sources if isinstance(sources, dict) else {}
-    excerpt = '\n'.join(snapshot.get('excerpt', {}).values())
-    metadata = _metadata_text(snapshot)
+    texts = {
+        'excerpt': _as_text(snapshot.get('excerpt', {})),
+        'catalog': _as_text(snapshot.get('catalog', [])),
+        # The id is left out: it would pass for a series index or a date.
+        'metadata': _as_text({k: v for k, v in snapshot.items() if k not in ('id', 'excerpt', 'catalog')}),
+    }
     ans = {}
     for field, old, new in rows:
         if field not in FACTUAL_FIELDS:
@@ -202,10 +203,8 @@ def doubtful_fields(rows, sources, snapshot, web_search):
         source = sources.get(field)
         if source == 'knowledge' or (source == 'web' and not web_search):
             ans[field] = 'knowledge'
-        elif source == 'excerpt' and not _written_in(field, old, new, excerpt):
-            ans[field] = 'not_in_excerpt'
-        elif source == 'metadata' and not _written_in(field, old, new, metadata):
-            ans[field] = 'not_in_metadata'
+        elif source in texts and not _written_in(field, old, new, texts[source]):
+            ans[field] = f'not_in_{source}'
         elif source not in SOURCES:
             ans[field] = 'unsourced'
     return ans
@@ -257,7 +256,7 @@ def values_from_mi(mi):
         'series': mi.series or '',
         'series_index': float(mi.series_index if mi.series_index is not None else 1.0),
         'publisher': mi.publisher or '',
-        'pubdate': _iso_date(mi.pubdate),
+        'pubdate': iso_date(mi.pubdate),
         'languages': list(mi.languages),
         'identifiers': dict(mi.identifiers),
     }

@@ -36,7 +36,7 @@ Authors in the library:
 {authors}
 
 # Books
-{excerpt_note}```json
+{book_notes}```json
 {books}
 ```
 
@@ -44,7 +44,7 @@ Authors in the library:
 Your final answer MUST be ONE fenced ```json block and nothing else, shaped like:
 {{"books": [{{"id": 209, "changes": {{"tags": ["Science Fiction", "Politics"], "publisher": "Tor Books"}}, "sources": {{"tags": "metadata", "publisher": "excerpt"}}, "notes": "short justification"}}]}}
 Allowed keys in "changes": title, title_sort, authors (list), author_sort, tags (complete list), series ("" removes it), series_index (number), publisher, pubdate (YYYY-MM-DD, or YYYY-MM / YYYY when the day or month is unknown; never invent them), languages (list of ISO 639-2 codes), identifiers (object of identifiers to add or replace, e.g. {{"isbn": "978..."}}; "" removes one).
-"sources" maps every key of "changes" to where its value comes from: "excerpt" (written in this book's excerpt), "web" (found by a web search), "metadata" (derived from the book's current metadata or description), "knowledge" (your own knowledge of this book). Values from "knowledge" are welcome but shown to the user as needing a check, so report sources honestly.
+"sources" maps every key of "changes" to where its value comes from: "excerpt" (written in this book's excerpt), "catalog" (taken from one of this book's catalog records), "web" (found by a web search), "metadata" (derived from the book's current metadata or description), "knowledge" (your own knowledge of this book). Values from "knowledge" are welcome but shown to the user as needing a check, so report sources honestly.
 Only include fields whose value must change. Include every book, with empty "changes" when it is already correct.
 '''
 
@@ -53,16 +53,20 @@ def build_prompt(instructions, context, books, language, localized_notes):
     '''language: calibre UI language in English ("French"), for new tags in an untagged library and for notes.'''
     def counts(d):
         return '\n'.join(f'- {k}: {v}' for k, v in sorted(d.items(), key=lambda kv: (-kv[1], kv[0].lower()))) or '(none)'
-    excerpt_note = ''
+    book_notes = ''
     if any('excerpt' in b for b in books):
-        excerpt_note = ('Some books include "excerpt": text from the start and the end of the book file (title page, copyright page, colophon). '
-                        'Trust it over your memory for the title, authors, publisher, date and ISBN of this edition.\n')
+        book_notes = ('Some books include "excerpt": text from the start and the end of the book file (title page, copyright page, colophon). '
+                      'Trust it over your memory for the title, authors, publisher, date and ISBN of this edition.\n')
+    if any('catalog' in b for b in books):
+        book_notes += ('Some books include "catalog": records found for the book in online catalogs (Google Books, Amazon...), best match first. '
+                       'They may describe another book or another edition: use the record matching this edition (check it against the excerpt when there is one), '
+                       'prefer it over your memory, and never mix facts from different records.\n')
     ans = instructions.strip() + '\n\n' + CONTRACT.format(
         tags=counts(context['tags']),
         language=language,
         series=counts(context['series']),
         authors=', '.join(sorted(context['authors'], key=str.lower)),
-        excerpt_note=excerpt_note,
+        book_notes=book_notes,
         books=json.dumps(books, ensure_ascii=False, indent=1),
     )
     if localized_notes:
@@ -90,7 +94,7 @@ def _chat(plugin, prompt, log, abort):
 
 
 def run_calibre_ai(batches, plugin, log=None, abort=None, notifications=None):
-    '''Send each (book_ids, make_prompt) batch to a calibre AI provider plugin; make_prompt() runs in the job thread.
+    '''Send each (book_ids, make_prompt) batch to a calibre AI provider plugin; make_prompt(abort=...) runs in the job thread.
 
     Returns {"books": [...], "errors": [{"book_ids": [...], "error": "..."}]}: a failed batch
     does not discard the others. Raises when every batch fails or on abort.'''
@@ -99,7 +103,7 @@ def run_calibre_ai(batches, plugin, log=None, abort=None, notifications=None):
         if notifications is not None:
             notifications.put((n / len(batches), _('Batch {0}/{1}').format(n + 1, len(batches))))
         try:
-            content = _chat(plugin, make_prompt(), log, abort)
+            content = _chat(plugin, make_prompt(abort=abort), log, abort)
             if log is not None:
                 log(f'AI output, batch {n + 1}/{len(batches)}:\n' + content)
             books += parse_answer(content)['books']

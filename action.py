@@ -11,6 +11,7 @@ from calibre.gui2.threaded_jobs import ThreadedJob
 from calibre.utils.localization import ui_language_as_english
 
 from calibre_plugins.ai_metadata import config
+from calibre_plugins.ai_metadata.catalog import catalog_records, worker_env
 from calibre_plugins.ai_metadata.excerpt import book_excerpt, excerpt_source
 from calibre_plugins.ai_metadata.library import accepted_values, apply, book_snapshot, diff, doubtful_fields, library_context, review_pair
 from calibre_plugins.ai_metadata.worker import build_prompt, run_calibre_ai
@@ -20,15 +21,20 @@ load_translations()
 TITLE = _('AI metadata')
 # Keeps each answer well below provider output-token limits.
 BATCH_SIZE = 10
-# Excerpts add about 1.5k tokens per book.
-EXCERPT_BATCH_SIZE = 5
+# Excerpts and catalog records each add about 1.5k tokens per book.
+LARGE_BATCH_SIZE = 5
 
 
-def make_prompt(books, sources, instructions, context, language, localized_notes):
+def make_prompt(books, sources, catalog_env, instructions, context, language, localized_notes, abort=None):
+    '''catalog_env: environment for the catalog lookups, None to skip them.'''
     for book, path in zip(books, sources):
         excerpt = book_excerpt(path) if path else None
         if excerpt:
             book['excerpt'] = excerpt
+    if catalog_env is not None:
+        for book, records in zip(books, catalog_records(books, catalog_env, abort)):
+            if records:
+                book['catalog'] = records
     return build_prompt(instructions, context, books, language, localized_notes)
 
 
@@ -65,16 +71,17 @@ class AIMetadataAction(InterfaceAction):
         # Same setting as calibre's own AI features ("respond in the UI language").
         localized_notes = ai_prefs()['llm_localized_results'] == 'always'
         send_excerpts = config.prefs['send_excerpts']
+        catalog_env = worker_env() if config.prefs['consult_catalog'] else None
         # calibre's OpenAI backend searches the web unless disabled, the others only when enabled, and local ones never.
         web_search = bool(pref_for_provider(plugin.name, 'allow_web_searches', plugin.name == 'OpenAI'))
-        size = EXCERPT_BATCH_SIZE if send_excerpts else BATCH_SIZE
+        size = LARGE_BATCH_SIZE if send_excerpts or catalog_env is not None else BATCH_SIZE
         batches, snapshots = [], {}
         for n in range(0, len(book_ids), size):
             ids = book_ids[n:n + size]
             books = [book_snapshot(db, i) for i in ids]
             snapshots.update(zip(ids, books))
             sources = [excerpt_source(db, i) for i in ids] if send_excerpts else []
-            batches.append((ids, partial(make_prompt, books, sources, config.instructions(), context, language, localized_notes)))
+            batches.append((ids, partial(make_prompt, books, sources, catalog_env, config.instructions(), context, language, localized_notes)))
         count = len(book_ids)
         job = ThreadedJob(
             'ai_metadata', ngettext('{title}: {count} book via {provider}', '{title}: {count} books via {provider}', count).format(
