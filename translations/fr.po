@@ -139,3 +139,15 @@ msgstr "Utilise les sources activées dans Préférences → Téléchargement de
 
 msgid "not found in the catalog records"
 msgstr "absent des fiches de catalogue"
+
+msgid "reading the book files"
+msgstr "lecture des fichiers des livres"
+
+msgid "looking up the books in the metadata sources ({0}/{1})"
+msgstr "recherche des livres dans les sources de métadonnées ({0}/{1})"
+
+msgid "waiting for {}"
+msgstr "en attente de {}"
+
+msgid "{0}: {1}/{2} books reviewed"
+msgstr "{0} : {1}/{2} livres examinés"

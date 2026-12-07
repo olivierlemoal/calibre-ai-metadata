@@ -1,5 +1,5 @@
 '''Records from calibre's metadata sources (Google Books, Amazon…), fetched like calibre's "Download metadata".'''
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from io import BytesIO
 
 from calibre.utils.html2text import html2text
@@ -24,10 +24,13 @@ def worker_env():
     return env_for_metadata_jobs()
 
 
-def catalog_records(books, env, abort):
-    '''[[record, ...] for each book_snapshot()]; a book whose lookup fails or is aborted gets [].'''
+def catalog_records(books, env, abort, on_done):
+    '''[[record, ...] for each book_snapshot()]; a book whose lookup fails or is aborted gets []. on_done() follows each lookup.'''
     with ThreadPoolExecutor(WORKERS) as pool:
-        return list(pool.map(lambda book: _lookup(book, env, abort), books))
+        futures = [pool.submit(_lookup, book, env, abort) for book in books]
+        for _future in as_completed(futures):
+            on_done()
+        return [f.result() for f in futures]
 
 
 def _lookup(book, env, abort):

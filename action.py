@@ -25,14 +25,23 @@ BATCH_SIZE = 10
 LARGE_BATCH_SIZE = 5
 
 
-def make_prompt(books, sources, catalog_env, instructions, context, language, localized_notes, abort=None):
-    '''catalog_env: environment for the catalog lookups, None to skip them.'''
+def make_prompt(books, sources, catalog_env, instructions, context, language, localized_notes, abort, progress):
+    '''catalog_env: environment for the catalog lookups, None to skip them. progress(msg, steps): see run_calibre_ai().'''
+    if sources:
+        progress(_('reading the book files'))
     for book, path in zip(books, sources):
         excerpt = book_excerpt(path) if path else None
         if excerpt:
             book['excerpt'] = excerpt
     if catalog_env is not None:
-        for book, records in zip(books, catalog_records(books, catalog_env, abort)):
+        done = 0
+
+        def looked_up(steps=1):
+            nonlocal done
+            done += steps
+            progress(_('looking up the books in the metadata sources ({0}/{1})').format(done, len(books)), steps)
+        looked_up(0)
+        for book, records in zip(books, catalog_records(books, catalog_env, abort, looked_up)):
             if records:
                 book['catalog'] = records
     return build_prompt(instructions, context, books, language, localized_notes)
@@ -86,7 +95,7 @@ class AIMetadataAction(InterfaceAction):
         job = ThreadedJob(
             'ai_metadata', ngettext('{title}: {count} book via {provider}', '{title}: {count} books via {provider}', count).format(
                 title=TITLE, count=count, provider=plugin.name),
-            run_calibre_ai, (batches, plugin), {},
+            run_calibre_ai, (batches, plugin, catalog_env is not None), {},
             Dispatcher(partial(self.job_done, library_path, book_ids, snapshots, web_search)))
         self.gui.job_manager.run_threaded_job(job)
         self.gui.status_bar.show_message(ngettext(

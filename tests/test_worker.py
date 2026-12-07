@@ -1,4 +1,5 @@
 import json
+import queue
 import threading
 import unittest
 
@@ -12,7 +13,7 @@ def answer(*ids):
 
 
 def batch(*ids):
-    return list(ids), lambda abort: 'prompt'
+    return list(ids), lambda **kw: 'prompt'
 
 
 class FakeProvider:
@@ -52,18 +53,30 @@ class RunCalibreAITest(unittest.TestCase):
 
     def test_failed_batch_keeps_the_others(self):
         provider = FakeProvider([answer(1, 2), 'garbage', RuntimeError('rate limited'), answer(7)])
-        result = run_calibre_ai([batch(1, 2), batch(3, 4), batch(5, 6), batch(7)], provider)
+        result = run_calibre_ai([batch(1, 2), batch(3, 4), batch(5, 6), batch(7)], provider, False)
         self.assertEqual([b['id'] for b in result['books']], [1, 2, 7])
         self.assertEqual([e['book_ids'] for e in result['errors']], [[3, 4], [5, 6]])
         self.assertIn('rate limited', result['errors'][1]['error'])
 
     def test_all_batches_failing_raises(self):
         with self.assertRaises(RuntimeError):
-            run_calibre_ai([batch(1), batch(2)], FakeProvider(['garbage', RuntimeError('down')]))
+            run_calibre_ai([batch(1), batch(2)], FakeProvider(['garbage', RuntimeError('down')]), False)
 
     def test_abort_stops_instead_of_being_recorded_as_a_batch_error(self):
         abort = threading.Event()
         abort.set()
         with self.assertRaises(Exception) as cm:
-            run_calibre_ai([batch(1), batch(2)], FakeProvider([answer(1), answer(2)]), abort=abort)
+            run_calibre_ai([batch(1), batch(2)], FakeProvider([answer(1), answer(2)]), False, abort=abort)
         self.assertEqual(type(cm.exception).__name__, 'Aborted')
+
+    def test_progress_counts_lookups_and_answered_books(self):
+        def make_prompt(abort, progress):
+            progress('lookup', 1)
+            progress('lookup', 1)
+            return 'prompt'
+        notifications = queue.Queue()
+        run_calibre_ai([([1, 2], make_prompt), ([3, 4], make_prompt)], FakeProvider([answer(1, 2), 'garbage']), True, notifications=notifications)
+        updates = list(notifications.queue)
+        self.assertEqual([frac for frac, _msg in updates], [0.125, 0.25, 0.25, 0.5, 0.625, 0.75, 0.75])
+        self.assertEqual(updates[3][1], 'Batch 1/2: Fake: 2/2 books reviewed')
+        self.assertEqual(updates[6][1], 'Batch 2/2: waiting for Fake')

@@ -24,6 +24,13 @@ msgstr ""
 msgid "AI metadata"
 msgstr ""
 
+msgid "reading the book files"
+msgstr ""
+
+#, python-brace-format
+msgid "looking up the books in the metadata sources ({0}/{1})"
+msgstr ""
+
 msgid "Rework metadata and tags of the selected books with AI"
 msgstr ""
 
@@ -155,6 +162,14 @@ msgstr ""
 
 #, python-brace-format
 msgid "Batch {0}/{1}"
+msgstr ""
+
+#, python-brace-format
+msgid "{0}: {1}/{2} books reviewed"
+msgstr ""
+
+#, python-brace-format
+msgid "waiting for {}"
 msgstr ""
 
 msgid "No valid answer found in the AI output."

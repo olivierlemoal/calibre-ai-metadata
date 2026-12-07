@@ -78,10 +78,11 @@ class Aborted(Exception):
     pass
 
 
-def _chat(plugin, prompt, log, abort):
+def _chat(plugin, prompt, log, abort, on_answers):
+    '''on_answers(count) is called as the streamed answer reaches more books.'''
     from calibre.ai import ChatMessage
 
-    content = ''
+    content, answers = '', 0
     for r in plugin.text_chat((ChatMessage(prompt),)):
         if abort is not None and abort.is_set():
             raise Aborted(_('Aborted'))
@@ -90,20 +91,50 @@ def _chat(plugin, prompt, log, abort):
         if r.has_metadata and log is not None:
             log(f'Model: {r.model} ({r.provider}), cost: {r.cost} {r.currency}')
         content += r.content
+        if r.content and (count := len(re.findall(r'"id"\s*:', content))) > answers:
+            answers = count
+            on_answers(count)
     return content
 
 
-def run_calibre_ai(batches, plugin, log=None, abort=None, notifications=None):
-    '''Send each (book_ids, make_prompt) batch to a calibre AI provider plugin; make_prompt(abort=...) runs in the job thread.
+class Progress:
+    '''Job progress: one step per book answered by the AI, plus one per book looked up in the metadata sources.'''
 
+    def __init__(self, notifications, steps):
+        self.notifications, self.steps, self.done = notifications, steps, 0
+
+    def __call__(self, msg, steps=0):
+        self.done += steps
+        if self.notifications is not None:
+            self.notifications.put((min(self.done / self.steps, 1), msg))
+
+
+def run_calibre_ai(batches, plugin, lookups, log=None, abort=None, notifications=None):
+    '''Send each (book_ids, make_prompt) batch to a calibre AI provider plugin.
+
+    make_prompt(abort=..., progress=...) runs in the job thread; progress(msg, steps) reports it, with one step per book
+    looked up in the metadata sources when lookups is true.
     Returns {"books": [...], "errors": [{"book_ids": [...], "error": "..."}]}: a failed batch
     does not discard the others. Raises when every batch fails or on abort.'''
     books, errors = [], []
+    progress = Progress(notifications, sum(len(ids) for ids, _make_prompt in batches) * (2 if lookups else 1))
     for n, (book_ids, make_prompt) in enumerate(batches):
-        if notifications is not None:
-            notifications.put((n / len(batches), _('Batch {0}/{1}').format(n + 1, len(batches))))
+        prefix = _('Batch {0}/{1}').format(n + 1, len(batches))
+        answered = 0
+
+        def step(msg, steps=0):
+            progress(f'{prefix}: {msg}', steps)
+
+        def on_answers(count):
+            nonlocal answered
+            count = min(count, len(book_ids))
+            step(_('{0}: {1}/{2} books reviewed').format(plugin.name, count, len(book_ids)), count - answered)
+            answered = count
+
         try:
-            content = _chat(plugin, make_prompt(abort=abort), log, abort)
+            prompt = make_prompt(abort=abort, progress=step)
+            step(_('waiting for {}').format(plugin.name))
+            content = _chat(plugin, prompt, log, abort, on_answers)
             if log is not None:
                 log(f'AI output, batch {n + 1}/{len(batches)}:\n' + content)
             books += parse_answer(content)['books']
@@ -113,6 +144,8 @@ def run_calibre_ai(batches, plugin, log=None, abort=None, notifications=None):
             if log is not None:
                 log(f'Batch {n + 1}/{len(batches)} failed: {e}')
             errors.append({'book_ids': list(book_ids), 'error': str(e)})
+        # Books missing from the answer or from a failed batch.
+        progress.done += len(book_ids) - answered
     if errors and len(errors) == len(batches):
         raise RuntimeError(errors[0]['error'])
     return {'books': books, 'errors': errors}
