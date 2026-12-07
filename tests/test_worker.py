@@ -12,7 +12,7 @@ def answer(*ids):
 
 
 def batch(*ids):
-    return list(ids), lambda: 'prompt'
+    return list(ids), lambda abort: 'prompt'
 
 
 class FakeProvider:

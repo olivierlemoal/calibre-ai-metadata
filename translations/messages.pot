@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: AI metadata\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 15:09+0100\n"
+"POT-Creation-Date: 2026-12-07 15:27+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -85,6 +85,12 @@ msgstr ""
 msgid "Read from the EPUB, KEPUB, AZW3 or PDF file. More accurate publisher, date and ISBN, but more tokens and part of the book content leaves your computer."
 msgstr ""
 
+msgid "Look the books up in calibre's metadata sources (Google Books, Amazon…) and give the records to the AI"
+msgstr ""
+
+msgid "Uses the sources enabled in Preferences → Metadata download. Catalog facts instead of the AI memory, but slower: up to about 30 seconds per book."
+msgstr ""
+
 msgid "General"
 msgstr ""
 
@@ -98,6 +104,9 @@ msgid "from the AI's memory"
 msgstr ""
 
 msgid "not found in the book text"
+msgstr ""
+
+msgid "not found in the catalog records"
 msgstr ""
 
 msgid "not found in the current metadata"

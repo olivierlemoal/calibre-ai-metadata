@@ -11,6 +11,7 @@ prefs = JSONConfig('plugins/ai_metadata')
 # Empty means DEFAULT_INSTRUCTIONS, so default improvements reach unmodified setups.
 prefs.defaults['instructions'] = ''
 prefs.defaults['send_excerpts'] = False
+prefs.defaults['consult_catalog'] = False
 
 
 def instructions():
@@ -38,6 +39,11 @@ class ConfigWidget(QWidget):
                                         'but more tokens and part of the book content leaves your computer.'))
         self.send_excerpts.setChecked(prefs['send_excerpts'])
         form.addRow('', self.send_excerpts)
+        self.consult_catalog = QCheckBox(_("Look the books up in calibre's metadata sources (Google Books, Amazon…) and give the records to the AI"))
+        self.consult_catalog.setToolTip(_('Uses the sources enabled in Preferences → Metadata download. Catalog facts instead of the AI memory, '
+                                          'but slower: up to about 30 seconds per book.'))
+        self.consult_catalog.setChecked(prefs['consult_catalog'])
+        form.addRow('', self.consult_catalog)
         tabs.addTab(general, _('General'))
 
         provider = QWidget()
@@ -57,3 +63,4 @@ class ConfigWidget(QWidget):
         text = self.instructions.toPlainText()
         prefs['instructions'] = '' if text.strip() == DEFAULT_INSTRUCTIONS.strip() else text
         prefs['send_excerpts'] = self.send_excerpts.isChecked()
+        prefs['consult_catalog'] = self.consult_catalog.isChecked()
