@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: AI metadata\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-22 00:03+0200\n"
+"POT-Creation-Date: 2026-12-07 15:09+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,6 +17,9 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+msgid "Rework metadata and tags of books with calibre's AI provider"
+msgstr ""
 
 msgid "AI metadata"
 msgstr ""
@@ -91,7 +94,16 @@ msgstr ""
 msgid "AI provider"
 msgstr ""
 
-msgid "Rework metadata and tags of books with calibre's AI provider"
+msgid "from the AI's memory"
+msgstr ""
+
+msgid "not found in the book text"
+msgstr ""
+
+msgid "not found in the current metadata"
+msgstr ""
+
+msgid "no source given"
 msgstr ""
 
 msgid "Proposed metadata on the left (editable), current metadata on the right."
@@ -116,6 +128,18 @@ msgstr ""
 #, python-brace-format
 msgid "AI notes: {}"
 msgstr ""
+
+msgid "Check this value before accepting it"
+msgstr ""
+
+msgid "Accept all remaining books"
+msgstr ""
+
+#, python-brace-format
+msgid "The books not reviewed yet contain {count} value that needs checking. Accept them anyway?"
+msgid_plural "The books not reviewed yet contain {count} values that need checking. Accept them anyway?"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "Aborted"
 msgstr ""

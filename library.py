@@ -1,5 +1,6 @@
 import math
 import re
+import unicodedata
 
 from calibre.ebooks.metadata import check_isbn
 from calibre.utils.date import UNDEFINED_DATE, as_local_time, is_date_undefined, now, parse_date
@@ -11,6 +12,9 @@ from calibre_plugins.ai_metadata.worker import FIELDS
 DB_FIELD = {'title_sort': 'sort'}
 # Fields shown in calibre's compare dialog; 'sort' is mirrored onto Metadata objects as an ad hoc attribute.
 REVIEW_FIELDS = ('title', 'sort', 'authors', 'author_sort', 'series', 'tags', 'publisher', 'pubdate', 'languages', 'identifiers')
+# Facts about the edition, which the AI can make up; the other fields are derived from the current metadata.
+FACTUAL_FIELDS = ('title', 'authors', 'series', 'series_index', 'publisher', 'pubdate', 'identifiers')
+SOURCES = ('excerpt', 'web', 'metadata', 'knowledge')
 
 
 def _iso_date(dt):
@@ -142,6 +146,68 @@ def diff(db, book_id, changes):
             continue
         if not _same(field, cur[field], new):
             ans.append((field, cur[field], new))
+    return ans
+
+
+def _words(text):
+    '''Lowercase words without diacritics, so that "Éditions" matches "EDITIONS".'''
+    text = unicodedata.normalize('NFKD', text.casefold())
+    return re.findall(r'\w+', ''.join(c for c in text if not unicodedata.combining(c)))
+
+
+def _compact(text):
+    # Identifiers such as ISBNs are printed with varying separators.
+    return re.sub(r'[\W_]', '', text.casefold())
+
+
+def _written_in(field, old, new, text):
+    '''Whether the proposed value of a factual field is written in the text.'''
+    if isinstance(new, str) and not new:
+        return True
+    if field == 'identifiers':
+        compact = _compact(text)
+        return all(_compact(v) in compact for k, v in new.items() if old.get(k) != v)
+    if field == 'series_index':
+        return re.search(rf'(?<![\d.]){re.escape(f"{new:g}")}(?![\d.])', text) is not None
+    words = set(_words(text))
+    if field == 'pubdate':
+        return new[:4] in words
+    return all(set(_words(v)) <= words for v in (new if field == 'authors' else [new]))
+
+
+def _metadata_text(snapshot):
+    '''The current metadata of a book_snapshot() as text, to check values the AI says it derived from it.'''
+    parts = []
+    for key, value in snapshot.items():
+        if key in ('id', 'excerpt'):
+            continue
+        if isinstance(value, dict):
+            value = list(value.values())
+        parts += value if isinstance(value, list) else [value]
+    return '\n'.join(f'{v:g}' if isinstance(v, float) else str(v) for v in parts)
+
+
+def doubtful_fields(rows, sources, snapshot, web_search):
+    '''{field: reason} for the proposed facts the user should check.
+
+    reason: "knowledge", "unsourced", "not_in_excerpt" or "not_in_metadata". rows: diff() output; sources: the "sources" map
+    of the AI answer; snapshot: the book_snapshot() sent to the AI, with its excerpt if any; web_search: whether the AI could search the web.'''
+    sources = sources if isinstance(sources, dict) else {}
+    excerpt = '\n'.join(snapshot.get('excerpt', {}).values())
+    metadata = _metadata_text(snapshot)
+    ans = {}
+    for field, old, new in rows:
+        if field not in FACTUAL_FIELDS:
+            continue
+        source = sources.get(field)
+        if source == 'knowledge' or (source == 'web' and not web_search):
+            ans[field] = 'knowledge'
+        elif source == 'excerpt' and not _written_in(field, old, new, excerpt):
+            ans[field] = 'not_in_excerpt'
+        elif source == 'metadata' and not _written_in(field, old, new, metadata):
+            ans[field] = 'not_in_metadata'
+        elif source not in SOURCES:
+            ans[field] = 'unsourced'
     return ans
 
 

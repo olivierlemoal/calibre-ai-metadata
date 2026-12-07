@@ -6,7 +6,7 @@ from calibre.ebooks.metadata.book.base import Metadata
 from calibre.library import db as open_db
 from calibre.utils.date import parse_only_date
 
-from calibre_plugins.ai_metadata.library import accepted_values, apply, current_values, diff, review_pair
+from calibre_plugins.ai_metadata.library import accepted_values, apply, book_snapshot, current_values, diff, doubtful_fields, review_pair
 
 
 class LibraryTest(unittest.TestCase):
@@ -64,6 +64,39 @@ class LibraryTest(unittest.TestCase):
         for value, expected in (('1969', None), ('1969-03', None), ('1970', '1970-01-01'), ('1969-07', '1969-07-01')):
             with self.subTest(value=value):
                 self.assertEqual(self.changed({'pubdate': value}).get('pubdate'), expected)
+
+    # Provenance
+
+    def doubts(self, changes, sources, excerpt=None, web_search=True):
+        snapshot = book_snapshot(self.db, self.book)
+        if excerpt:
+            snapshot['excerpt'] = excerpt
+        return doubtful_fields(diff(self.db, self.book, changes), sources, snapshot, web_search)
+
+    def test_values_claimed_from_the_excerpt_must_be_written_in_it(self):
+        excerpt = {'start': 'LA MAIN GAUCHE DE LA NUIT\nÉDITIONS ROBERT LAFFONT\nCycle de l\'Ekumen, tome 2.1', 'end': 'ISBN 978-0-441-00731-8\nDépôt légal : mars 1971'}
+        changes = {'title': 'La Main gauche de la nuit', 'publisher': 'Éditions Robert Laffont', 'pubdate': '1971-03',
+                   'identifiers': {'isbn': '9780441007318'}, 'series': 'Ekumen', 'series_index': 2.1}
+        self.assertEqual(self.doubts(changes, dict.fromkeys(changes, 'excerpt'), excerpt), {})
+        wrong = {'publisher': 'Ace Books Inc', 'series_index': 1, 'identifiers': {'isbn': '9782253023807'}, 'pubdate': '1972'}
+        self.assertEqual(self.doubts(wrong, dict.fromkeys(wrong, 'excerpt'), excerpt), dict.fromkeys(wrong, 'not_in_excerpt'))
+        self.assertEqual(self.doubts({'publisher': 'Gallimard'}, {'publisher': 'excerpt'}), {'publisher': 'not_in_excerpt'})
+
+    def test_values_claimed_from_the_metadata_must_be_written_in_it(self):
+        self.db.set_field('comments', {self.book: '<p>First published by <b>Gollancz</b> in 1978.</p>'})
+        changes = {'title': 'Left Hand of Darkness', 'publisher': 'Gollancz', 'pubdate': '1978', 'series_index': 4.5}
+        self.assertEqual(self.doubts(changes, dict.fromkeys(changes, 'metadata')), {'series_index': 'not_in_metadata'})
+        self.assertEqual(self.doubts({'publisher': 'Orion'}, {'publisher': 'metadata'}), {'publisher': 'not_in_metadata'})
+
+    def test_web_source_without_web_search_comes_from_memory(self):
+        self.assertEqual(self.doubts({'publisher': 'Gollancz'}, {'publisher': 'web'}), {})
+        self.assertEqual(self.doubts({'publisher': 'Gollancz'}, {'publisher': 'web'}, web_search=False), {'publisher': 'knowledge'})
+
+    def test_only_facts_from_memory_or_without_source_are_doubtful(self):
+        changes = {'tags': ['Gender'], 'title_sort': 'Left Hand', 'publisher': 'Gollancz', 'series_index': 5, 'title': 'Left Hand', 'series': ''}
+        sources = {'tags': 'knowledge', 'title_sort': 'knowledge', 'publisher': 'knowledge', 'title': 'web', 'series': 'metadata'}
+        self.assertEqual(self.doubts(changes, sources), {'publisher': 'knowledge', 'series_index': 'unsourced'})
+        self.assertEqual(self.doubts({'publisher': 'Gollancz'}, 'garbage'), {'publisher': 'unsourced'})
 
     def test_language_names_are_canonicalized(self):
         self.assertEqual(self.changed({'languages': ['fr']}), {'languages': ['fra']})

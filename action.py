@@ -3,7 +3,7 @@ from functools import partial
 from qt.core import QDialog, QIcon, QMenu
 
 from calibre.ai import AICapabilities
-from calibre.ai.prefs import plugin_for_purpose
+from calibre.ai.prefs import plugin_for_purpose, pref_for_provider
 from calibre.ai.prefs import prefs as ai_prefs
 from calibre.gui2 import Dispatcher, error_dialog, info_dialog, warning_dialog
 from calibre.gui2.actions import InterfaceAction
@@ -12,7 +12,7 @@ from calibre.utils.localization import ui_language_as_english
 
 from calibre_plugins.ai_metadata import config
 from calibre_plugins.ai_metadata.excerpt import book_excerpt, excerpt_source
-from calibre_plugins.ai_metadata.library import accepted_values, apply, book_snapshot, diff, library_context, review_pair
+from calibre_plugins.ai_metadata.library import accepted_values, apply, book_snapshot, diff, doubtful_fields, library_context, review_pair
 from calibre_plugins.ai_metadata.worker import build_prompt, run_calibre_ai
 
 load_translations()
@@ -65,24 +65,27 @@ class AIMetadataAction(InterfaceAction):
         # Same setting as calibre's own AI features ("respond in the UI language").
         localized_notes = ai_prefs()['llm_localized_results'] == 'always'
         send_excerpts = config.prefs['send_excerpts']
+        # calibre's OpenAI backend searches the web unless disabled, the others only when enabled, and local ones never.
+        web_search = bool(pref_for_provider(plugin.name, 'allow_web_searches', plugin.name == 'OpenAI'))
         size = EXCERPT_BATCH_SIZE if send_excerpts else BATCH_SIZE
-        batches = []
+        batches, snapshots = [], {}
         for n in range(0, len(book_ids), size):
             ids = book_ids[n:n + size]
+            books = [book_snapshot(db, i) for i in ids]
+            snapshots.update(zip(ids, books))
             sources = [excerpt_source(db, i) for i in ids] if send_excerpts else []
-            batches.append((ids, partial(make_prompt, [book_snapshot(db, i) for i in ids], sources,
-                                         config.instructions(), context, language, localized_notes)))
+            batches.append((ids, partial(make_prompt, books, sources, config.instructions(), context, language, localized_notes)))
         count = len(book_ids)
         job = ThreadedJob(
             'ai_metadata', ngettext('{title}: {count} book via {provider}', '{title}: {count} books via {provider}', count).format(
                 title=TITLE, count=count, provider=plugin.name),
             run_calibre_ai, (batches, plugin), {},
-            Dispatcher(partial(self.job_done, library_path, book_ids)))
+            Dispatcher(partial(self.job_done, library_path, book_ids, snapshots, web_search)))
         self.gui.job_manager.run_threaded_job(job)
         self.gui.status_bar.show_message(ngettext(
             '{provider} is reviewing {count} book…', '{provider} is reviewing {count} books…', count).format(provider=plugin.name, count=count), 5000)
 
-    def job_done(self, library_path, book_ids, job):
+    def job_done(self, library_path, book_ids, snapshots, web_search, job):
         if job.failed:
             return self.gui.job_exception(job, dialog_title=_('{title} failed').format(title=TITLE))
         db = self.gui.current_db.new_api
@@ -97,7 +100,7 @@ class AIMetadataAction(InterfaceAction):
             except (KeyError, TypeError, ValueError):
                 continue
         failed = {book_id: (err['error'].splitlines() or [''])[0] for err in job.result['errors'] for book_id in err['book_ids']}
-        pairs, notes, unchanged, problems = {}, {}, [], []
+        pairs, notes, doubts, unchanged, problems = {}, {}, {}, [], []
         for book_id in book_ids:
             if not db.has_id(book_id):
                 continue
@@ -113,6 +116,8 @@ class AIMetadataAction(InterfaceAction):
             if rows:
                 pairs[book_id] = review_pair(db, book_id, rows)
                 notes[book_id] = note
+                # make_prompt() added the excerpt to the snapshot in the job thread.
+                doubts[book_id] = doubtful_fields(rows, entry.get('sources'), snapshots[book_id], web_search)
             else:
                 unchanged.append(f'{title}: {note}')
 
@@ -124,7 +129,7 @@ class AIMetadataAction(InterfaceAction):
             if unchanged:
                 info_dialog(self.gui, TITLE, _('The AI proposes no change.'), det_msg='\n'.join(unchanged), show=True)
             return
-        d = ReviewDialog(self.gui, pairs, notes)
+        d = ReviewDialog(self.gui, pairs, notes, doubts)
         if d.exec() != QDialog.DialogCode.Accepted:
             return
         updated = []
