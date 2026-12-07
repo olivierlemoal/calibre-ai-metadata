@@ -63,11 +63,23 @@ msgstr "Instructions pour l'IA :"
 msgid "Restore default instructions"
 msgstr "Rétablir les instructions par défaut"
 
-msgid "Send the start and end of the book text (title and copyright pages) to the AI"
-msgstr "Envoyer le début et la fin du texte du livre (pages de titre et de copyright) à l'IA"
+msgid "More information for the AI (slower)"
+msgstr "Plus d'informations pour l'IA (plus lent)"
 
-msgid "Read from the EPUB, KEPUB, AZW3 or PDF file. More accurate publisher, date and ISBN, but more tokens and part of the book content leaves your computer."
-msgstr "Lu depuis le fichier EPUB, KEPUB, AZW3 ou PDF. Éditeur, date et ISBN plus fiables, mais plus de tokens, et une partie du contenu du livre quitte votre ordinateur."
+msgid "Send the title and copyright pages: more tokens"
+msgstr "Envoyer les pages de titre et de copyright : plus de tokens"
+
+msgid "Start and end of the EPUB, KEPUB, AZW3 or PDF text. Part of the book leaves your computer."
+msgstr "Début et fin du texte EPUB, KEPUB, AZW3 ou PDF. Une partie du livre quitte votre ordinateur."
+
+msgid "book text"
+msgstr "texte du livre"
+
+msgid "metadata sources"
+msgstr "sources de métadonnées"
+
+msgid "(with {})"
+msgstr "(avec {})"
 
 msgid "General"
 msgstr "Général"
@@ -131,11 +143,11 @@ msgid_plural "The books not reviewed yet contain {count} values that need checki
 msgstr[0] "Les livres pas encore vérifiés contiennent {count} valeur à contrôler. Les accepter quand même ?"
 msgstr[1] "Les livres pas encore vérifiés contiennent {count} valeurs à contrôler. Les accepter quand même ?"
 
-msgid "Look the books up in calibre's metadata sources (Google Books, Amazon…) and give the records to the AI"
-msgstr "Rechercher les livres dans les sources de métadonnées de calibre (Google Books, Amazon…) et transmettre les fiches à l'IA"
+msgid "Look up calibre's metadata sources: up to ~30 s per book"
+msgstr "Chercher dans les sources de métadonnées : jusqu'à ~30 s par livre"
 
-msgid "Uses the sources enabled in Preferences → Metadata download. Catalog facts instead of the AI memory, but slower: up to about 30 seconds per book."
-msgstr "Utilise les sources activées dans Préférences → Téléchargement des métadonnées. Des faits issus des catalogues plutôt que de la mémoire de l'IA, mais plus lent : jusqu'à environ 30 secondes par livre."
+msgid "Google Books, Amazon… as set in Preferences → Metadata download. The title, authors and ISBN are sent to them."
+msgstr "Google Books, Amazon… selon Préférences → Téléchargement des métadonnées. Le titre, les auteurs et l'ISBN leur sont envoyés."
 
 msgid "not found in the catalog records"
 msgstr "absent des fiches de catalogue"
