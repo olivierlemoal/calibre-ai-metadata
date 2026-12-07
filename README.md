@@ -2,7 +2,7 @@
 
 A calibre plugin that asks the AI provider configured in calibre to rework the metadata and tags of the selected books, then shows the proposal in calibre's side-by-side review dialog before anything is saved.
 
-It reviews title, title sort, authors, author sort, tags, series, publisher, publication date, languages and identifiers. The prompt includes your existing tags, series and authors, so the AI reuses your vocabulary instead of inventing a new one.
+It reviews title, title sort, authors, author sort, tags, series, publisher, publication date, languages and identifiers. Unlike calibre's *Download metadata*, it tags books with your own vocabulary (the prompt includes your existing tags, series and authors), cleans up titles and names, and flags the values it cannot back up.
 
 ## Requirements
 
@@ -15,30 +15,45 @@ Download `ai_metadata.zip` from the [latest release](https://github.com/olivierl
 
 ## Usage
 
-Select books, then click **AI metadata** in the toolbar. The AI works in the background (see the Jobs panel); when it is done, review each book: proposed values on the left (editable), current values on the right. Nothing is written until you accept.
+Select books, then click **AI metadata** in the toolbar. The AI works in the background; the Jobs panel shows its progress. When it is done, review each book: proposed values on the left (editable), current values on the right. Nothing is written until you accept.
 
-The AI states where each proposed value comes from. Facts about the edition (title, authors, series, publisher, date, identifiers) are flagged next to their label when they come from the AI's memory, when the AI gives no source, or when it claims to have read them in the book text, the catalog records or the current metadata but they are not there. A value attributed to a web search counts as memory when web searches are disabled for the AI provider. "Accept all" asks for confirmation when books you have not seen yet contain flagged values.
+![Review dialog: proposed metadata on the left, current metadata on the right, the AI notes on top, and two flagged fields](docs/review.png)
 
-![Review dialog: proposed metadata on the left, current metadata on the right, with the AI notes on top](docs/review.png)
+### Flagged values
 
-Books are sent in batches of 10; if a batch fails, the others are still reviewed and the books the AI could not handle are listed. Tags, series and publishers that differ from existing ones only by case are mapped to the existing spelling, so a proposal never renames an item library-wide.
+The AI states where each proposed value comes from, and the plugin checks it. Facts about the edition (title, authors, series, publisher, date, identifiers) are flagged next to their label when they need a look:
+
+| Flag | Meaning |
+|---|---|
+| *from the AI's memory* | The AI knows the value but did not read it anywhere. Also used for a "web search" when web searches are disabled for the AI provider. |
+| *not found in the book text* | The AI says it read the value in the book text sent to it, but it is not there. |
+| *not found in the catalog records* | Same, for the records of calibre's metadata sources. |
+| *not found in the current metadata* | Same, for the book's current metadata and description. |
+| *no source given* | The AI did not say where the value comes from. |
+
+**Accept all** asks for confirmation when the books you have not seen yet contain flagged values.
+
+### Good to know
+
+- Tags, series and publishers that differ from existing ones only by case are mapped to the existing spelling, so a proposal never renames an item library-wide.
+- New tags follow the language of your existing tags, or calibre's interface language if the library has none. The AI notes follow calibre's "respond in the interface language" setting.
+- Books are sent in batches of 10, or 5 with the options below. If a batch fails, the others are still reviewed and the books the AI could not handle are listed.
 
 ## Settings
 
-*Preferences → Plugins → AI metadata → Customize plugin*, or the arrow next to the toolbar button:
+*Preferences → Plugins → AI metadata → Customize plugin*, or the arrow next to the toolbar button.
 
-- **General**: the instructions sent to the AI (tagging and naming conventions). Edit them to match your library.
-- **General → Send the title and copyright pages**: off by default. Sends the first ~4000 and last ~1500 characters of the EPUB, KEPUB, AZW3 or PDF file (title page, copyright page, colophon) so the AI can read the publisher, date and ISBN of your edition. Books are then sent in batches of 5. Files with DRM or without a text layer are sent without excerpt.
-- **General → Look up calibre's metadata sources**: off by default. Before asking the AI, looks each book up in the sources enabled in *Preferences → Metadata download* (Google Books, Amazon…), like calibre's *Download metadata*, and gives the 3 best records to the AI, which picks the one matching your edition. Slower: up to about 30 seconds per book, 3 books at a time. Books are then sent in batches of 5.
+![Settings dialog: AI instructions and the two options that give the AI more information](docs/settings.png)
+
+- **Instructions for the AI**: tagging and naming conventions. Edit them to match your library.
+- **More information for the AI (slower)**, both off by default. They help the AI identify your edition (publisher, date, ISBN):
+  - **Send the title and copyright pages**: the first ~4000 and last ~1500 characters of the EPUB, KEPUB, AZW3 or PDF file. More tokens. Files with DRM or without a text layer are sent without it.
+  - **Look up calibre's metadata sources**: looks each book up in the sources enabled in *Preferences → Metadata download* (Google Books, Amazon…), like *Download metadata*, and gives the 3 best records to the AI, which picks the one matching your edition. Up to about 30 seconds per book, 3 books at a time.
 - **AI provider**: calibre's own AI configuration, shared with calibre's other AI features.
-
-![Settings dialog: AI instructions and the book text excerpt option](docs/settings.png)
-
-New tags follow the language of your existing tags, or calibre's interface language if the library has none. The AI notes follow calibre's "respond in the interface language" setting.
 
 ## Privacy
 
-Each run sends the metadata of the selected books (title, authors, description, tags…) plus your library's tag, series and author names to the configured AI provider. With the excerpt option enabled, the start and end of each book's text are sent too. With the metadata sources option enabled, the title, authors and identifiers of each book are sent to those sources, as with calibre's *Download metadata*.
+Each run sends the metadata of the selected books (title, authors, description, tags…) plus your library's tag, series and author names to the configured AI provider. With the title and copyright pages option, the start and end of each book's text are sent too. With the metadata sources option, the title, authors and identifiers of each book are sent to those sources, as with calibre's *Download metadata*.
 
 ## Development
 
