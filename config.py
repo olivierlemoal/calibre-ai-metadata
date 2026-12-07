@@ -1,4 +1,4 @@
-from qt.core import QCheckBox, QFormLayout, QLabel, QPlainTextEdit, QPushButton, QTabWidget, QVBoxLayout, QWidget
+from qt.core import QCheckBox, QFormLayout, QGroupBox, QLabel, QPlainTextEdit, QPushButton, QTabWidget, QVBoxLayout, QWidget
 
 from calibre.ai import AICapabilities
 from calibre.ai.config import ConfigureAI
@@ -34,16 +34,18 @@ class ConfigWidget(QWidget):
         reset = QPushButton(_('Restore default instructions'))
         reset.clicked.connect(lambda: self.instructions.setPlainText(DEFAULT_INSTRUCTIONS))
         form.addRow('', reset)
-        self.send_excerpts = QCheckBox(_('Send the start and end of the book text (title and copyright pages) to the AI'))
-        self.send_excerpts.setToolTip(_('Read from the EPUB, KEPUB, AZW3 or PDF file. More accurate publisher, date and ISBN, '
-                                        'but more tokens and part of the book content leaves your computer.'))
+        extras = QGroupBox(_('More information for the AI (slower)'))
+        box = QVBoxLayout(extras)
+        self.send_excerpts = QCheckBox(_('Send the title and copyright pages: more tokens'))
+        self.send_excerpts.setToolTip(_('Start and end of the EPUB, KEPUB, AZW3 or PDF text. Part of the book leaves your computer.'))
         self.send_excerpts.setChecked(prefs['send_excerpts'])
-        form.addRow('', self.send_excerpts)
-        self.consult_catalog = QCheckBox(_("Look the books up in calibre's metadata sources (Google Books, Amazon…) and give the records to the AI"))
-        self.consult_catalog.setToolTip(_('Uses the sources enabled in Preferences → Metadata download. Catalog facts instead of the AI memory, '
-                                          'but slower: up to about 30 seconds per book.'))
+        box.addWidget(self.send_excerpts)
+        self.consult_catalog = QCheckBox(_("Look up calibre's metadata sources: up to ~30 s per book"))
+        self.consult_catalog.setToolTip(_('Google Books, Amazon… as set in Preferences → Metadata download. '
+                                          'The title, authors and ISBN are sent to them.'))
         self.consult_catalog.setChecked(prefs['consult_catalog'])
-        form.addRow('', self.consult_catalog)
+        box.addWidget(self.consult_catalog)
+        form.addRow(extras)
         tabs.addTab(general, _('General'))
 
         provider = QWidget()

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: AI metadata\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 15:27+0100\n"
+"POT-Creation-Date: 2026-12-07 15:34+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -41,6 +41,16 @@ msgid "Select the books to rework first."
 msgstr ""
 
 msgid "No AI provider is configured: set one up in the \"AI provider\" tab."
+msgstr ""
+
+msgid "book text"
+msgstr ""
+
+msgid "metadata sources"
+msgstr ""
+
+#, python-brace-format
+msgid "(with {})"
 msgstr ""
 
 #, python-brace-format
@@ -86,16 +96,19 @@ msgstr ""
 msgid "Restore default instructions"
 msgstr ""
 
-msgid "Send the start and end of the book text (title and copyright pages) to the AI"
+msgid "More information for the AI (slower)"
 msgstr ""
 
-msgid "Read from the EPUB, KEPUB, AZW3 or PDF file. More accurate publisher, date and ISBN, but more tokens and part of the book content leaves your computer."
+msgid "Send the title and copyright pages: more tokens"
 msgstr ""
 
-msgid "Look the books up in calibre's metadata sources (Google Books, Amazon…) and give the records to the AI"
+msgid "Start and end of the EPUB, KEPUB, AZW3 or PDF text. Part of the book leaves your computer."
 msgstr ""
 
-msgid "Uses the sources enabled in Preferences → Metadata download. Catalog facts instead of the AI memory, but slower: up to about 30 seconds per book."
+msgid "Look up calibre's metadata sources: up to ~30 s per book"
+msgstr ""
+
+msgid "Google Books, Amazon… as set in Preferences → Metadata download. The title, authors and ISBN are sent to them."
 msgstr ""
 
 msgid "General"

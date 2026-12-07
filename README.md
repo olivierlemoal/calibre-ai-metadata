@@ -28,8 +28,8 @@ Books are sent in batches of 10; if a batch fails, the others are still reviewed
 *Preferences → Plugins → AI metadata → Customize plugin*, or the arrow next to the toolbar button:
 
 - **General**: the instructions sent to the AI (tagging and naming conventions). Edit them to match your library.
-- **General → Send the start and end of the book text**: off by default. Sends the first ~4000 and last ~1500 characters of the EPUB, KEPUB, AZW3 or PDF file (title page, copyright page, colophon) so the AI can read the publisher, date and ISBN of your edition. Books are then sent in batches of 5. Files with DRM or without a text layer are sent without excerpt.
-- **General → Look the books up in calibre's metadata sources**: off by default. Before asking the AI, looks each book up in the sources enabled in *Preferences → Metadata download* (Google Books, Amazon…), like calibre's *Download metadata*, and gives the 3 best records to the AI, which picks the one matching your edition. Slower: up to about 30 seconds per book, 3 books at a time. Books are then sent in batches of 5.
+- **General → Send the title and copyright pages**: off by default. Sends the first ~4000 and last ~1500 characters of the EPUB, KEPUB, AZW3 or PDF file (title page, copyright page, colophon) so the AI can read the publisher, date and ISBN of your edition. Books are then sent in batches of 5. Files with DRM or without a text layer are sent without excerpt.
+- **General → Look up calibre's metadata sources**: off by default. Before asking the AI, looks each book up in the sources enabled in *Preferences → Metadata download* (Google Books, Amazon…), like calibre's *Download metadata*, and gives the 3 best records to the AI, which picks the one matching your edition. Slower: up to about 30 seconds per book, 3 books at a time. Books are then sent in batches of 5.
 - **AI provider**: calibre's own AI configuration, shared with calibre's other AI features.
 
 ![Settings dialog: AI instructions and the book text excerpt option](docs/settings.png)

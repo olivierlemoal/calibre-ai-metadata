@@ -92,14 +92,17 @@ class AIMetadataAction(InterfaceAction):
             sources = [excerpt_source(db, i) for i in ids] if send_excerpts else []
             batches.append((ids, partial(make_prompt, books, sources, catalog_env, config.instructions(), context, language, localized_notes)))
         count = len(book_ids)
+        extras = [name for enabled, name in ((send_excerpts, _('book text')), (catalog_env is not None, _('metadata sources'))) if enabled]
+        # The options that make the run slower, so that a slow job explains itself.
+        extras = ' ' + _('(with {})').format(', '.join(extras)) if extras else ''
         job = ThreadedJob(
             'ai_metadata', ngettext('{title}: {count} book via {provider}', '{title}: {count} books via {provider}', count).format(
-                title=TITLE, count=count, provider=plugin.name),
+                title=TITLE, count=count, provider=plugin.name) + extras,
             run_calibre_ai, (batches, plugin, catalog_env is not None), {},
             Dispatcher(partial(self.job_done, library_path, book_ids, snapshots, web_search)))
         self.gui.job_manager.run_threaded_job(job)
         self.gui.status_bar.show_message(ngettext(
-            '{provider} is reviewing {count} book…', '{provider} is reviewing {count} books…', count).format(provider=plugin.name, count=count), 5000)
+            '{provider} is reviewing {count} book…', '{provider} is reviewing {count} books…', count).format(provider=plugin.name, count=count) + extras, 5000)
 
     def job_done(self, library_path, book_ids, snapshots, web_search, job):
         if job.failed:
